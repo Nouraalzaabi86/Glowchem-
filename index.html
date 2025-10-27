@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GlowChem — Luminescent Reaction Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  body {
+    font-family: 'Poppins', sans-serif;
+    background: radial-gradient(circle at top left, #0a0a1a, #121232, #1c1c4a);
+    color: #e0f7fa;
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    text-align: center;
+    padding: 30px;
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    color: white;
+  }
+  header h1 { font-size: 2.5em; margin-bottom: 10px; }
+  .container {
+    display: flex; flex-wrap: wrap; justify-content: center; padding: 25px;
+  }
+  .controls, .results {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 15px;
+    padding: 25px;
+    margin: 15px;
+    flex: 1 1 400px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 0 20px rgba(0,255,255,0.1);
+  }
+  h2 { color: #00e5ff; text-shadow: 0 0 10px #00e5ff; }
+  label {
+    display: block; margin-top: 15px; font-weight: 600;
+  }
+  input[type=range] {
+    width: 100%; margin: 5px 0 15px; accent-color: #00e5ff;
+  }
+  button {
+    background: linear-gradient(90deg, #00b4db, #0083b0);
+    border: none; color: white;
+    padding: 12px 25px; border-radius: 8px;
+    font-size: 1em; cursor: pointer;
+    transition: 0.3s; box-shadow: 0 0 15px rgba(0,255,255,0.3);
+  }
+  button:hover {
+    background: linear-gradient(90deg, #00e5ff, #00b4db);
+    box-shadow: 0 0 25px rgba(0,255,255,0.6);
+  }
+  .orb {
+    width: 200px; height: 200px; border-radius: 50%;
+    margin: 25px auto;
+    background: radial-gradient(circle at 30% 30%, #89f7fe, #0062ff);
+    box-shadow: 0 0 40px rgba(0,255,255,0.5);
+    transition: all 0.6s ease; position: relative;
+  }
+  .orb.animate {
+    animation: glowPulse 2s infinite;
+  }
+  @keyframes glowPulse {
+    0%, 100% { box-shadow: 0 0 30px rgba(0,255,255,0.4); }
+    50% { box-shadow: 0 0 70px rgba(0,255,255,0.8); }
+  }
+  .metrics { text-align: center; margin-top: 15px; }
+  .metrics p { font-size: 1.1em; margin: 8px 0; }
+  canvas {
+    width: 100%; height: 280px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 10px; margin-top: 20px;
+  }
+  footer {
+    text-align: center; padding: 15px;
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    color: white; font-size: 0.9em;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>GlowChem</h1>
+  <p>Interactive Luminescent Reaction Simulator</p>
+</header>
+
+<div class="container">
+  <div class="controls">
+    <h2>Reaction Controls</h2>
+
+    <label>Reactant A Concentration (%): <span id="aVal">50</span></label>
+    <input type="range" id="reactA" min="0" max="100" value="50">
+
+    <label>Reactant B Concentration (%): <span id="bVal">50</span></label>
+    <input type="range" id="reactB" min="0" max="100" value="50">
+
+    <label>Temperature (°C): <span id="tempVal">25</span></label>
+    <input type="range" id="temp" min="0" max="100" value="25">
+
+    <label>Catalyst Level (%): <span id="catVal">10</span></label>
+    <input type="range" id="cat" min="0" max="100" value="10">
+
+    <label>Mixing Speed (%): <span id="mixVal">50</span></label>
+    <input type="range" id="mix" min="0" max="100" value="50">
+
+    <button id="runSim">Run Simulation</button>
+  </div>
+
+  <div class="results">
+    <h2>Reaction Output</h2>
+    <div class="orb" id="orb"></div>
+
+    <div class="metrics">
+      <p><strong>Light Intensity:</strong> <span id="light">0</span> / 100</p>
+      <p><strong>Reaction Rate:</strong> <span id="rate">0</span> / 100</p>
+      <p><strong>Duration:</strong> <span id="duration">0</span> s</p>
+    </div>
+
+    <canvas id="chart"></canvas>
+  </div>
+</div>
+
+<footer>© 2025 GlowChem | Chemical Kinetics and Luminescence Simulator</footer>
+
+<!-- ✅ Load Chart.js first -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+// === DOM Elements ===
+const reactA = document.getElementById('reactA');
+const reactB = document.getElementById('reactB');
+const temp = document.getElementById('temp');
+const cat = document.getElementById('cat');
+const mix = document.getElementById('mix');
+const runSim = document.getElementById('runSim');
+
+const aVal = document.getElementById('aVal');
+const bVal = document.getElementById('bVal');
+const tempVal = document.getElementById('tempVal');
+const catVal = document.getElementById('catVal');
+const mixVal = document.getElementById('mixVal');
+
+const light = document.getElementById('light');
+const rate = document.getElementById('rate');
+const duration = document.getElementById('duration');
+const orb = document.getElementById('orb');
+
+// === Update label values when sliders move ===
+[reactA, reactB, temp, cat, mix].forEach(slider => {
+  slider.addEventListener('input', () => {
+    aVal.textContent = reactA.value;
+    bVal.textContent = reactB.value;
+    tempVal.textContent = temp.value;
+    catVal.textContent = cat.value;
+    mixVal.textContent = mix.value;
+  });
+});
+
+// === Setup Chart ===
+const ctx = document.getElementById('chart').getContext('2d');
+let chart = new Chart(ctx, {
+  type: 'radar',
+  data: {
+    labels: ['Light Intensity', 'Reaction Rate', 'Duration'],
+    datasets: [{
+      label: 'Reaction Metrics',
+      data: [0, 0, 0],
+      borderColor: '#00e5ff',
+      backgroundColor: 'rgba(0,229,255,0.2)',
+      pointBackgroundColor: '#00e5ff',
+    }]
+  },
+  options: {
+    scales: {
+      r: {
+        angleLines: { color: 'rgba(255,255,255,0.2)' },
+        grid: { color: 'rgba(255,255,255,0.1)' },
+        pointLabels: { color: '#fff' },
+        suggestedMin: 0,
+        suggestedMax: 100
+      }
+    },
+    plugins: { legend: { labels: { color: '#fff' } } }
+  }
+});
+
+// === Run Simulation ===
+runSim.addEventListener('click', () => {
+  const A = parseFloat(reactA.value);
+  const B = parseFloat(reactB.value);
+  const T = parseFloat(temp.value);
+  const C = parseFloat(cat.value);
+  const M = parseFloat(mix.value);
+
+  // Simple chemistry-inspired logic
+  const rateVal = Math.min(100, (A * 0.4 + B * 0.4 + C * 0.8 + T * 0.3 + M * 0.2));
+  const lightVal = Math.min(100, (rateVal * 0.9 + T / 3 - M / 5));
+  const durationVal = Math.max(1, (100 - rateVal) / 4);
+
+  // Update metrics
+  light.textContent = lightVal.toFixed(1);
+  rate.textContent = rateVal.toFixed(1);
+  duration.textContent = durationVal.toFixed(1);
+
+  // Animate orb
+  orb.classList.add('animate');
+  orb.style.background = `radial-gradient(circle at 30% 30%, hsl(${180 + lightVal / 2}, 90%, 70%), hsl(${220 - rateVal / 2}, 90%, 40%))`;
+  orb.style.boxShadow = `0 0 ${40 + lightVal / 2}px rgba(0,255,255,${0.4 + lightVal / 200})`;
+
+  // Update chart
+  chart.data.datasets[0].data = [lightVal, rateVal, durationVal];
+  chart.update();
+});
+</script>
+</body>
+</html>
